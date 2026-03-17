@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -27,6 +28,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     
     @Autowired
     private AuditService auditService;
+
+    @Autowired
+    private TokenBlacklistService tokenBlacklistService;
     
     @Override
     protected void doFilterInternal(HttpServletRequest request, 
@@ -44,6 +48,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         
         jwt = authHeader.substring(7);
+
+        // Reject request if token has been explicitly blacklisted (logged out)
+        if (tokenBlacklistService.isTokenBlacklisted(jwt)) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.getWriter().write("{\"error\":\"Token has been revoked. Please log in again.\"}");
+            return;
+        }
+
         userEmail = jwtService.extractEmail(jwt);
         
         // Validate token and set authentication
@@ -66,6 +79,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             );
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
+                } else {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    response.getWriter().write("{\"error\":\"Invalid or expired token\"}");
+                    return;
                 }
             }
         }
@@ -76,8 +94,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) throws ServletException {
         String path = request.getRequestURI();
-        // Allow authentication endpoints without JWT
-        return path.startsWith("/api/v1/auth/") || 
+        // Allow authentication and documentation endpoints without JWT
+        return path.startsWith("/api/v1/auth/") ||
+               path.startsWith("/api/auth/") ||
                path.startsWith("/auth/") ||
                path.startsWith("/api/v1/swagger-ui") || 
                path.startsWith("/api/v1/v3/api-docs") ||

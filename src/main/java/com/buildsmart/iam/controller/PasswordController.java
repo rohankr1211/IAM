@@ -15,7 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/auth")
+@RequestMapping("/api/auth")
 @Tag(name = "Password Management", description = "Password management APIs")
 @CrossOrigin(origins = "*", maxAge = 3600)
 public class PasswordController {
@@ -32,7 +32,7 @@ public class PasswordController {
     public ResponseEntity<?> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
                                           HttpServletRequest httpRequest) {
         try {
-            passwordResetService.forgotPassword(request);
+            passwordResetService.forgotPassword(request, httpRequest);
             
             return ResponseEntity.ok(new CustomApiResponse(true, 
                     "If an account exists with this email, a password reset link has been sent.", 
@@ -52,7 +52,7 @@ public class PasswordController {
     public ResponseEntity<?> resetPassword(@Valid @RequestBody ResetPasswordRequest request,
                                          HttpServletRequest httpRequest) {
         try {
-            passwordResetService.resetPassword(request);
+            passwordResetService.resetPassword(request, httpRequest);
             
             return ResponseEntity.ok(new CustomApiResponse(true, 
                     "Password has been reset successfully. You can now login with your new password.", 

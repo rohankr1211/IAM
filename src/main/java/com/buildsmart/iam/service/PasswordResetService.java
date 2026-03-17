@@ -6,6 +6,7 @@ import com.buildsmart.iam.entity.PasswordResetToken;
 import com.buildsmart.iam.entity.User;
 import com.buildsmart.iam.repository.PasswordResetTokenRepository;
 import com.buildsmart.iam.repository.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -35,7 +36,7 @@ public class PasswordResetService {
     @Autowired
     private AuditService auditService;
     
-    public void forgotPassword(ForgotPasswordRequest request) {
+    public void forgotPassword(ForgotPasswordRequest request, HttpServletRequest httpRequest) {
         // Find user by email
         Optional<User> userOpt = userRepository.findByEmail(request.getEmail());
         if (userOpt.isEmpty()) {
@@ -65,11 +66,11 @@ public class PasswordResetService {
         emailService.sendPasswordResetEmail(user.getEmail(), resetToken);
         
         // Log audit
-        auditService.logAction(user.getUserId(), "PASSWORD_RESET_REQUESTED", 
-                "Password Reset", "Password reset requested for email: " + user.getEmail());
+        auditService.logAction(user.getUserId(), "PASSWORD_RESET_REQUESTED",
+                "Password Reset", "Password reset requested for email: " + user.getEmail(), httpRequest);
     }
     
-    public void resetPassword(ResetPasswordRequest request) {
+    public void resetPassword(ResetPasswordRequest request, HttpServletRequest httpRequest) {
         // Validate password confirmation
         if (!request.getNewPassword().equals(request.getConfirmPassword())) {
             throw new RuntimeException("Passwords do not match");
@@ -99,8 +100,8 @@ public class PasswordResetService {
         tokenRepository.save(resetToken);
         
         // Log audit
-        auditService.logAction(user.getUserId(), "PASSWORD_RESET_COMPLETED", 
-                "Password Reset", "Password reset completed successfully");
+        auditService.logAction(user.getUserId(), "PASSWORD_RESET_COMPLETED",
+                "Password Reset", "Password reset completed successfully", httpRequest);
         
         // Send confirmation email (optional)
         emailService.sendSimpleEmail(user.getEmail(), 

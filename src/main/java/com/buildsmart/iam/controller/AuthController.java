@@ -2,8 +2,11 @@ package com.buildsmart.iam.controller;
 
 import com.buildsmart.iam.dto.AuthResponse;
 import com.buildsmart.iam.dto.LoginRequest;
+import com.buildsmart.iam.dto.LogoutRequest;
+import com.buildsmart.iam.dto.LogoutResponse;
 import com.buildsmart.iam.dto.SignupRequest;
 import com.buildsmart.iam.entity.User;
+import com.buildsmart.iam.service.LogoutService;
 import com.buildsmart.iam.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -17,13 +20,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/auth")
+@RequestMapping("/api/auth")
 @Tag(name = "Authentication", description = "Authentication management APIs")
 @CrossOrigin(origins = "*", maxAge = 3600)
 public class AuthController {
     
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private LogoutService logoutService;
     
     @PostMapping("/signup")
     @Operation(summary = "Register a new user", description = "Creates a new user account with the provided details")
@@ -63,6 +69,20 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new CustomApiResponse(false, e.getMessage(), null));
         }
+    }
+
+    @PostMapping("/logout")
+    @Operation(summary = "Logout user", description = "Invalidates the current JWT token and records a logout audit event")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Logout successful"),
+        @ApiResponse(responseCode = "401", description = "Invalid or missing token"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    public ResponseEntity<LogoutResponse> logout(@RequestHeader(name = "Authorization", required = false) String authorizationHeader,
+                                                 @RequestBody(required = false) LogoutRequest logoutRequest,
+                                                 HttpServletRequest request) {
+        LogoutResponse response = logoutService.logout(authorizationHeader, request);
+        return ResponseEntity.ok(response);
     }
     
     // Helper classes
